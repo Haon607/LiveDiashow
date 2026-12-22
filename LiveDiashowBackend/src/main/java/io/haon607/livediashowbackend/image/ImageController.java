@@ -72,20 +72,21 @@ public class ImageController {
 
     private ImageFile decodeImage(Image image) {
         String data = image.getData();
-        String extension = "jpg";
+        String mimeType = "application/octet-stream";
         int comma = data.indexOf(',');
         if (data.startsWith("data:") && comma >= 0) {
-            String mimeType = data.substring(5, data.indexOf(';') > 0 ? data.indexOf(';') : comma);
-            extension = switch (mimeType.toLowerCase()) {
-                case "image/png" -> "png";
-                case "image/gif" -> "gif";
-                case "image/webp" -> "webp";
-                case "image/jpeg" -> "jpg";
-                default -> "bin";
-            };
+            int semicolon = data.indexOf(';');
+            mimeType = data.substring(5, semicolon > 5 && semicolon < comma ? semicolon : comma).toLowerCase();
             data = data.substring(comma + 1);
         }
-        return new ImageFile(java.util.Base64.getDecoder().decode(data), extension);
+        String extension = switch (mimeType) {
+            case "image/png" -> "png";
+            case "image/gif" -> "gif";
+            case "image/webp" -> "webp";
+            case "image/jpeg" -> "jpg";
+            default -> "bin";
+        };
+        return new ImageFile(java.util.Base64.getDecoder().decode(data), extension, mimeType);
     }
 
     @PostMapping
@@ -111,6 +112,19 @@ public class ImageController {
     public ResponseEntity<ImageDataResponse> getAdminImageData(@PathVariable java.util.UUID id) {
         return imageRepository.findById(id)
             .map(image -> ResponseEntity.ok(new ImageDataResponse(image.getData())))
+            .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/file")
+    public ResponseEntity<byte[]> getImageFile(@PathVariable java.util.UUID id) {
+        return imageRepository.findById(id)
+            .map(image -> {
+                ImageFile imageFile = decodeImage(image);
+                return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(imageFile.mimeType()))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"image." + imageFile.extension() + "\"")
+                    .body(imageFile.bytes());
+            })
             .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
@@ -164,7 +178,7 @@ public class ImageController {
         return unseenInCycle.getFirst();
     }
 
-    private record ImageFile(byte[] bytes, String extension) {
+    private record ImageFile(byte[] bytes, String extension, String mimeType) {
     }
 
     public record ImageUploadRequest(String data) {

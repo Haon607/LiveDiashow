@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpEvent } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { Image, ImageSummary } from '../models/Image';
 
 @Injectable({providedIn: 'root'})
@@ -35,9 +35,16 @@ export class HttpService {
     return this.http.get<ImageSummary[]>(this.baseUrl + 'api/image/admin/new', {params: {afterId}});
   }
 
-  public adminImageData(id: string): Observable<string> {
-    return this.http.get<{data: string}>(this.baseUrl + 'api/image/admin/' + id + '/data')
-      .pipe(map(response => response.data));
+  public adminImageData(id: string): Observable<HttpEvent<Blob>> {
+    return this.http.get(this.imageFileUrl(id), {
+      responseType: 'blob',
+      observe: 'events',
+      reportProgress: true,
+    });
+  }
+
+  public imageFileUrl(id: string): string {
+    return this.baseUrl + 'api/image/' + id + '/file';
   }
 
   public excludeImage(id: string): Observable<void> {

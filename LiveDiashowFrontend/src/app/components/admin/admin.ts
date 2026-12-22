@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpEventType } from '@angular/common/http';
 import { HttpService } from '../../services/http-service';
 import { Image, ImageSummary } from '../../models/Image';
 
@@ -15,12 +16,14 @@ export class Admin implements OnInit, OnDestroy {
   readonly busyIds = signal<string[]>([]);
   readonly initialLoading = signal(true);
   readonly failedImageIds = signal<string[]>([]);
+  readonly imageProgress = signal<Record<string, number | null>>({});
   private refreshTimer?: number;
   private requestInFlight = false;
   private destroyed = false;
   private cursorId: string | null = null;
   private imageRequestQueue: ImageSummary[] = [];
   private readonly loadingImageIds = new Set<string>();
+  private readonly loadedImageUrls = new Set<string>();
   private readonly maxConcurrentImageRequests = 4;
 
   constructor(private readonly http: HttpService) {}
@@ -32,6 +35,7 @@ export class Admin implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     if (this.refreshTimer !== undefined) window.clearInterval(this.refreshTimer);
+    this.loadedImageUrls.forEach(url => URL.revokeObjectURL(url));
   }
 
   private refreshImages(reportError: boolean): void {
@@ -92,8 +96,20 @@ export class Admin implements OnInit, OnDestroy {
       && this.imageRequestQueue.length) {
       const image = this.imageRequestQueue.shift()!;
       this.loadingImageIds.add(image.id);
+      this.imageProgress.update(progress => ({ ...progress, [image.id]: null }));
       this.http.adminImageData(image.id).subscribe({
-        next: data => this.images.update(images => images.map(item => item.id === image.id ? { ...item, data } : item)),
+        next: event => {
+          if (event.type === HttpEventType.DownloadProgress) {
+            this.imageProgress.update(progress => ({
+              ...progress,
+              [image.id]: event.total ? Math.min(100, Math.round(event.loaded / event.total * 100)) : null,
+            }));
+          } else if (event.type === HttpEventType.Response && event.body) {
+            const imageUrl = URL.createObjectURL(event.body);
+            this.loadedImageUrls.add(imageUrl);
+            this.images.update(images => images.map(item => item.id === image.id ? { ...item, data: imageUrl } : item));
+          }
+        },
         error: () => {
           this.finishImageRequest(image.id, true);
           this.message.set('Ein Bild konnte nicht geladen werden.');
@@ -120,14 +136,8 @@ export class Admin implements OnInit, OnDestroy {
     this.setExcluded(image, false);
   }
 
-  openImage(event: MouseEvent, data: string): void {
-    event.preventDefault();
-    const [metadata, encoded] = data.split(',', 2);
-    const mimeType = metadata.match(/^data:([^;]+)/)?.[1] ?? 'application/octet-stream';
-    const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
-    window.open(url, '_blank', 'noopener,noreferrer');
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  imageUrl(id: string): string {
+    return this.http.imageFileUrl(id);
   }
 
   private setExcluded(image: Image, excluded: boolean): void {

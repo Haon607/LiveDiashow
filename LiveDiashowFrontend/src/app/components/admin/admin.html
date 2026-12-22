@@ -13,11 +13,7 @@
     <section class="image-grid" aria-label="Bilder werden geladen" aria-busy="true">
       @for (placeholder of [1, 2, 3, 4, 5, 6]; track placeholder) {
         <article class="image-card skeleton-card" aria-hidden="true">
-          <div class="skeleton-image">
-            <div class="skeleton-progress" role="progressbar" aria-label="Bilddatei wird geladen">
-              <div class="skeleton-progress-fill"></div>
-            </div>
-          </div>
+          <div class="skeleton-image"></div>
           <div class="skeleton-details"><span></span><span></span></div>
         </article>
       }
@@ -30,7 +26,7 @@
     @for (image of images(); track image.id) {
       @if (image.data) {
       <article class="image-card" [class.is-excluded]="image.excluded">
-        <a [href]="image.data" target="_blank" rel="noopener noreferrer" (click)="openImage($event, image.data)">
+        <a [href]="imageUrl(image.id)" target="_blank" rel="noopener noreferrer">
           <img [src]="image.data" alt="Hochgeladenes Bild" loading="lazy">
         </a>
         <div class="image-details">
@@ -52,9 +48,11 @@
             <div class="skeleton-image failed-image">Bild konnte nicht geladen werden</div>
           } @else {
             <div class="skeleton-image" aria-hidden="true">
-              <div class="skeleton-progress" role="progressbar" aria-label="Bilddatei wird geladen">
-                <div class="skeleton-progress-fill"></div>
-              </div>
+              @if (imageProgress()[image.id] !== undefined) {
+                <div class="skeleton-progress" role="progressbar" aria-label="Bilddatei wird geladen" [attr.aria-valuenow]="imageProgress()[image.id]" aria-valuemin="0" aria-valuemax="100">
+                  <div class="skeleton-progress-fill" [class.indeterminate]="imageProgress()[image.id] == null" [style.width.%]="imageProgress()[image.id] ?? 35"></div>
+                </div>
+              }
             </div>
           }
           <div class="skeleton-details" aria-hidden="true"><span></span><span></span></div>
