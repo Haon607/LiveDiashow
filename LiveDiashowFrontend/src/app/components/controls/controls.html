@@ -3,8 +3,14 @@
     <div class="actions">
       <input id="timing" class="input" type="number" #timing value="5" placeholder="Sekunden zwischen Bildern">
       <button type="button" class="button button-primary" (click)="beginDiashow(timing.value)">Diashow</button>
-      <button type="button" class="button button-secondary" (click)="exportDiashow()">Export</button>
+      <button type="button" class="button button-secondary" (click)="exportDiashow()" [disabled]="exporting()">{{ exporting() ? 'Export läuft…' : 'Export' }}</button>
     </div>
+    @if (exporting()) {
+      <div class="export-progress" role="progressbar" aria-label="ZIP-Export" [attr.aria-valuenow]="exportProgress()" aria-valuemin="0" aria-valuemax="100">
+        <div class="export-progress-fill" [class.indeterminate]="exportProgress() === null" [style.width.%]="exportProgress() ?? 35"></div>
+      </div>
+      <p class="export-progress-label" aria-live="polite">{{ exportProgress() === null ? 'ZIP wird erstellt oder heruntergeladen…' : 'Download: ' + exportProgress() + '%' }}</p>
+    }
 <!--    <a class="admin-link" href="/admin">Bilder verwalten</a>-->
 
     @if (message()) {

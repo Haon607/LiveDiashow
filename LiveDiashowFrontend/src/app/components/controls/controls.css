@@ -79,6 +79,41 @@
   background: #dce6f1;
 }
 
+.button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.export-progress {
+  height: 8px;
+  margin: 20px 0 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eaf0f7;
+}
+
+.export-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #2367d1;
+  transition: width 180ms ease;
+}
+
+.export-progress-fill.indeterminate {
+  animation: export-progress 1.2s ease-in-out infinite alternate;
+}
+
+.export-progress-label {
+  margin: 8px 0 0;
+  color: #36516e;
+  font-size: 0.9rem;
+}
+
+@keyframes export-progress {
+  from { transform: translateX(-45%); }
+  to { transform: translateX(190%); }
+}
+
 .status-message {
   margin: 18px 0 0;
   color: #36516e;

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { Image, ImageSummary } from '../models/Image';
 
@@ -19,8 +19,12 @@ export class HttpService {
     return this.http.get<Image>(this.baseUrl + 'api/image');
   }
 
-  public export(): Observable<Blob> {
-    return this.http.get(this.baseUrl + 'api/image/export', {responseType: 'blob'});
+  public export(): Observable<HttpEvent<Blob>> {
+    return this.http.get(this.baseUrl + 'api/image/export', {
+      responseType: 'blob',
+      observe: 'events',
+      reportProgress: true,
+    });
   }
 
   public adminImages(): Observable<ImageSummary[]> {

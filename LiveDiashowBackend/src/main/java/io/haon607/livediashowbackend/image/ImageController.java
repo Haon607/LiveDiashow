@@ -42,7 +42,7 @@ public class ImageController {
         try (ZipOutputStream zip = new ZipOutputStream(output)) {
             for (Image image : images) {
                 ImageFile imageFile = decodeImage(image);
-                String timestamp = image.getCreationDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                String timestamp = image.getCreationDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH_mm_ss"));
                 String entryName = uniqueEntryName(timestamp, imageFile.extension(), entryNames);
                 zip.putNextEntry(new ZipEntry(entryName));
                 zip.write(imageFile.bytes());

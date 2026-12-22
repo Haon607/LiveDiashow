@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { HttpService } from '../../services/http-service';
 import { Router } from '@angular/router';
+import { HttpEventType } from '@angular/common/http';
 
 @Component({
   imports: [],
@@ -10,6 +11,8 @@ import { Router } from '@angular/router';
 })
 export class Controls {
   readonly message = signal('');
+  readonly exporting = signal(false);
+  readonly exportProgress = signal<number | null>(null);
 
   constructor(private readonly http: HttpService, private readonly router: Router) { }
 
@@ -27,8 +30,15 @@ export class Controls {
 
   exportDiashow(): void {
     this.message.set('');
+    this.exporting.set(true);
+    this.exportProgress.set(null);
     this.http.export().subscribe({
-      next: (archive) => {
+      next: (event) => {
+        if (event.type === HttpEventType.DownloadProgress) {
+          this.exportProgress.set(event.total ? Math.round(event.loaded / event.total * 100) : null);
+        }
+        if (event.type !== HttpEventType.Response || !event.body) return;
+        const archive = event.body;
         const url = URL.createObjectURL(archive);
         const link = document.createElement('a');
         link.href = url;
@@ -38,8 +48,14 @@ export class Controls {
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.exporting.set(false);
+        this.exportProgress.set(null);
       },
-      error: () => this.message.set('Export konnte nicht gestartet werden.'),
+      error: () => {
+        this.exporting.set(false);
+        this.exportProgress.set(null);
+        this.message.set('Export konnte nicht gestartet werden.');
+      },
     });
   }
 
