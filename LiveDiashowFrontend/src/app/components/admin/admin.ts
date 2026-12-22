@@ -13,6 +13,8 @@ export class Admin implements OnInit, OnDestroy {
   readonly images = signal<Image[]>([]);
   readonly message = signal('');
   readonly busyIds = signal<string[]>([]);
+  readonly initialLoading = signal(true);
+  readonly failedImageIds = signal<string[]>([]);
   private refreshTimer?: number;
   private requestInFlight = false;
   private destroyed = false;
@@ -41,6 +43,7 @@ export class Admin implements OnInit, OnDestroy {
       : this.http.newAdminImages(this.cursorId);
     request.subscribe({
       next: images => {
+        this.initialLoading.set(false);
         if (this.cursorId === null) {
           const sortedImages = [...images].sort((a, b) => new Date(b.creationDate).getTime() - new Date(a.creationDate).getTime());
           this.images.set(sortedImages.map(image => ({ ...image, data: '' })));
@@ -59,6 +62,7 @@ export class Admin implements OnInit, OnDestroy {
         }
       },
       error: () => {
+        this.initialLoading.set(false);
         if (reportError) this.message.set('Bilder konnten nicht geladen werden.');
         this.finishRefresh();
       },
@@ -68,10 +72,18 @@ export class Admin implements OnInit, OnDestroy {
 
   private queueImageRequests(images: ImageSummary[]): void {
     const alreadyQueued = new Set(this.imageRequestQueue.map(image => image.id));
-    this.imageRequestQueue.push(...images
+    const newRequests = images
       .filter(image => !this.loadingImageIds.has(image.id) && !alreadyQueued.has(image.id))
-      .sort((a, b) => new Date(b.creationDate).getTime() - new Date(a.creationDate).getTime()));
+      .sort((a, b) => new Date(b.creationDate).getTime() - new Date(a.creationDate).getTime());
+    if (newRequests.length) {
+      this.imageRequestQueue.push(...newRequests);
+    }
     this.loadNextImages();
+  }
+
+  private finishImageRequest(imageId: string, failed: boolean): void {
+    this.loadingImageIds.delete(imageId);
+    if (failed) this.failedImageIds.update(ids => [...ids, imageId]);
   }
 
   private loadNextImages(): void {
@@ -83,12 +95,12 @@ export class Admin implements OnInit, OnDestroy {
       this.http.adminImageData(image.id).subscribe({
         next: data => this.images.update(images => images.map(item => item.id === image.id ? { ...item, data } : item)),
         error: () => {
-          this.loadingImageIds.delete(image.id);
+          this.finishImageRequest(image.id, true);
           this.message.set('Ein Bild konnte nicht geladen werden.');
           this.loadNextImages();
         },
         complete: () => {
-          this.loadingImageIds.delete(image.id);
+          if (this.loadingImageIds.has(image.id)) this.finishImageRequest(image.id, false);
           this.loadNextImages();
         },
       });

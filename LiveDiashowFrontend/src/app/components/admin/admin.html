@@ -8,7 +8,23 @@
   </header>
 
   @if (message()) { <p class="status-message" role="alert">{{ message() }}</p> }
-  @if (images().length === 0 && !message()) { <p class="empty-state">Bilder werden geladen...</p> }
+
+  @if (initialLoading() && images().length === 0) {
+    <section class="image-grid" aria-label="Bilder werden geladen" aria-busy="true">
+      @for (placeholder of [1, 2, 3, 4, 5, 6]; track placeholder) {
+        <article class="image-card skeleton-card" aria-hidden="true">
+          <div class="skeleton-image">
+            <div class="skeleton-progress" role="progressbar" aria-label="Bilddatei wird geladen">
+              <div class="skeleton-progress-fill"></div>
+            </div>
+          </div>
+          <div class="skeleton-details"><span></span><span></span></div>
+        </article>
+      }
+    </section>
+  } @else if (images().length === 0 && !message()) {
+    <p class="empty-state">Noch keine Bilder vorhanden.</p>
+  }
 
   <section class="image-grid" aria-label="Alle Bilder">
     @for (image of images(); track image.id) {
@@ -30,6 +46,19 @@
           }
         </div>
       </article>
+      } @else {
+        <article class="image-card skeleton-card" [class.load-failed]="failedImageIds().includes(image.id)" [attr.aria-label]="failedImageIds().includes(image.id) ? 'Bild konnte nicht geladen werden' : 'Bild wird geladen'">
+          @if (failedImageIds().includes(image.id)) {
+            <div class="skeleton-image failed-image">Bild konnte nicht geladen werden</div>
+          } @else {
+            <div class="skeleton-image" aria-hidden="true">
+              <div class="skeleton-progress" role="progressbar" aria-label="Bilddatei wird geladen">
+                <div class="skeleton-progress-fill"></div>
+              </div>
+            </div>
+          }
+          <div class="skeleton-details" aria-hidden="true"><span></span><span></span></div>
+        </article>
       }
     }
   </section>
